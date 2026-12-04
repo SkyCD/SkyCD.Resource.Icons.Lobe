@@ -4,14 +4,72 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v*']
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'upstream-release' || format('ci-{0}', github.run_id) }}
+  cancel-in-progress: false
+
 jobs:
+  upstream:
+    name: Check for an upstream release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      commit: ${{ steps.release.outputs.commit }}
+      ref: ${{ steps.release.outputs.ref }}
+      tagged: ${{ steps.release.outputs.tagged }}
+    steps:
+      - name: Find the latest stable repository release
+        id: release
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          upstream=https://github.com/lobehub/lobe-icons.git
+          stable='^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          refs=$(git ls-remote --tags --refs "$upstream" 'v*')
+          tag=$(awk '{print $2}' <<< "$refs" | grep -E "$stable" | sort -V | tail -n 1)
+          tag=${tag#refs/tags/}
+          gh release view "$tag" --repo lobehub/lobe-icons --json isDraft,isPrerelease \
+            | jq -e '(.isDraft or .isPrerelease) | not' > /dev/null
+
+          downstream=$(git ls-remote --tags --refs "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" 'v*')
+          latest=$(awk '{print $2}' <<< "$downstream" | grep -E "$stable" | sort -V | tail -n 1 || true)
+          if [[ -n "$latest" && $(printf '%s\n' "$latest" "refs/tags/$tag" | sort -V | tail -n 1) != "refs/tags/$tag" ]]; then
+            exit 0
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            exit 0
+          fi
+
+          remote_refs=$(git ls-remote "$upstream" "refs/tags/$tag" "refs/tags/$tag^{}")
+          commit=$(awk '/\^\{\}$/ {print $1}' <<< "$remote_refs")
+          if [[ -z "$commit" ]]; then
+            commit=$(awk '{print $1}' <<< "$remote_refs")
+          fi
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          ref=$GITHUB_SHA
+          tagged=false
+          if awk -v ref="refs/tags/$tag" '$2 == ref {found=1} END {exit !found}' <<< "$downstream"; then
+            ref=refs/tags/$tag
+            tagged=true
+          fi
+          printf 'tag=%s\ncommit=%s\nref=%s\ntagged=%s\n' "$tag" "$commit" "$ref" "$tagged" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build and verify (${{ matrix.os }})
+    needs: upstream
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || needs.upstream.outputs.tag != ''
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -20,9 +78,22 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 0
+          ref: ${{ needs.upstream.outputs.ref || github.sha }}
           persist-credentials: false
       - run: git submodule update --init --depth 1
+      - name: Check out the selected upstream assets
+        if: needs.upstream.outputs.tag != ''
+        shell: bash
+        env:
+          UPSTREAM_COMMIT: ${{ needs.upstream.outputs.commit }}
+          ALREADY_TAGGED: ${{ needs.upstream.outputs.tagged }}
+        run: |
+          if [[ "$ALREADY_TAGGED" == true ]]; then
+            test "$(git -C upstream/lobe-icons rev-parse HEAD)" = "$UPSTREAM_COMMIT"
+          else
+            git -C upstream/lobe-icons fetch --depth 1 origin "$UPSTREAM_COMMIT"
+            git -C upstream/lobe-icons checkout --detach "$UPSTREAM_COMMIT"
+          fi
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
@@ -30,19 +101,17 @@ jobs:
       - run: dotnet format SkyCD.Resource.Icons.Lobe.csproj --verify-no-changes --no-restore
       - name: Build, pack and verify
         shell: pwsh
+        env:
+          UPSTREAM_TAG: ${{ needs.upstream.outputs.tag }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           $version = '0.0.0-ci'
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            if ($env:GITHUB_REF_NAME -cnotmatch '^v((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?)$') {
-              throw 'Use a release tag such as v0.1.1.'
-            }
-            $version = $Matches[1]
-            git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          if ($env:UPSTREAM_TAG) {
+            $version = $env:UPSTREAM_TAG.Substring(1)
           }
-          dotnet pack SkyCD.Resource.Icons.Lobe.csproj -c Release --no-restore "-p:PackageVersion=$version" -o artifacts
-          dotnet restore tests/PackageVerification --source "${{ github.workspace }}/artifacts" "-p:LobeIconsPackageVersion=$version"
+          dotnet pack SkyCD.Resource.Icons.Lobe.csproj -c Release --no-restore "-p:Version=$version" -o artifacts
+          dotnet restore tests/PackageVerification --source "$env:GITHUB_WORKSPACE/artifacts" "-p:LobeIconsPackageVersion=$version"
           dotnet run --project tests/PackageVerification -c Release --no-restore "-p:LobeIconsPackageVersion=$version" -- upstream/lobe-icons/packages
       - uses: actions/upload-artifact@v6
         if: runner.os == 'Linux'
@@ -53,8 +122,8 @@ jobs:
 
   required-checks:
     name: Required checks
-    if: always()
-    needs: build
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'push' || needs.upstream.outputs.tag != '')
+    needs: [upstream, build]
     runs-on: ubuntu-latest
     steps:
       - name: Require every platform to pass
@@ -63,13 +132,34 @@ jobs:
         run: test "$BUILD_RESULT" = success
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: required-checks
+    if: needs.upstream.outputs.tag != ''
+    needs: [upstream, required-checks]
     runs-on: ubuntu-latest
     permissions:
       contents: write
       packages: write
+    env:
+      UPSTREAM_TAG: ${{ needs.upstream.outputs.tag }}
+      UPSTREAM_COMMIT: ${{ needs.upstream.outputs.commit }}
+      ALREADY_TAGGED: ${{ needs.upstream.outputs.tagged }}
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.upstream.outputs.ref }}
+      - name: Update the submodule and tag the verified revision
+        if: env.ALREADY_TAGGED == 'false'
+        run: |
+          git submodule update --init --depth 1
+          git -C upstream/lobe-icons fetch --depth 1 origin "$UPSTREAM_COMMIT"
+          git -C upstream/lobe-icons checkout --detach "$UPSTREAM_COMMIT"
+          version=${UPSTREAM_TAG#v}
+          sed -i -E "s|<VersionPrefix>[^<]+</VersionPrefix>|<VersionPrefix>$version</VersionPrefix>|" SkyCD.Resource.Icons.Lobe.csproj
+          git add upstream/lobe-icons SkyCD.Resource.Icons.Lobe.csproj
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "[3] Sync Lobe Icons $UPSTREAM_TAG"
+          git tag "$UPSTREAM_TAG"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$UPSTREAM_TAG"
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
@@ -77,16 +167,8 @@ jobs:
         with:
           name: nuget-package
       - name: Publish to GitHub Packages
-        env:
-          NUGET_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: dotnet nuget push '*.nupkg' --api-key "$NUGET_AUTH_TOKEN" --source https://nuget.pkg.github.com/SkyCD/index.json --skip-duplicate
+        run: dotnet nuget push "SkyCD.Resource.Icons.Lobe.${UPSTREAM_TAG#v}.nupkg" --api-key "$GH_TOKEN" --source https://nuget.pkg.github.com/SkyCD/index.json --skip-duplicate
       - name: Publish GitHub release notes
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            flags=()
-            if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}" \
-              --notes '[Install from SkyCD GitHub Packages](https://github.com/orgs/SkyCD/packages/nuget/package/SkyCD.Resource.Icons.Lobe).'
-          fi
+          gh release create "$UPSTREAM_TAG" --verify-tag --title "Lobe Icons $UPSTREAM_TAG" \
+            --notes "Mirrors [Lobe Icons $UPSTREAM_TAG](https://github.com/lobehub/lobe-icons/releases/tag/$UPSTREAM_TAG) at commit $UPSTREAM_COMMIT."

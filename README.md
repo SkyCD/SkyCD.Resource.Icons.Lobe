@@ -22,7 +22,7 @@ using Stream? icon = LobeIcons.Open("svg/deepl-color.svg");
 
 ## Install
 
-`dotnet add package SkyCD.Resource.Icons.Lobe --version 0.2.2 --source https://nuget.pkg.github.com/SkyCD/index.json`
+`dotnet add package SkyCD.Resource.Icons.Lobe --source https://nuget.pkg.github.com/SkyCD/index.json`
 
 ## Build
 
@@ -31,5 +31,5 @@ git submodule update --init
 dotnet pack SkyCD.Resource.Icons.Lobe.csproj -c Release -o artifacts
 ```
 
-Update the `upstream/lobe-icons` submodule revision to refresh the collection.
+The package version matches the stable [upstream repository release](https://github.com/lobehub/lobe-icons/releases) (for example, `v6.21.0` becomes NuGet `6.21.0`). GitHub Actions checks every six hours and can also be run manually from **Build and publish** on `main`. It verifies the pinned assets on Linux, macOS, and Windows before updating the submodule, creating the matching tag, and publishing.
 See [third-party notices](THIRD-PARTY-NOTICES.md) for attribution.
