@@ -1,0 +1,3 @@
+[submodule "upstream/lobe-icons"]
+	path = upstream/lobe-icons
+	url = https://github.com/lobehub/lobe-icons.git
