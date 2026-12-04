@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <VersionPrefix>0.2.2</VersionPrefix>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <DefaultItemExcludes>$(DefaultItemExcludes);upstream/**;tests/**</DefaultItemExcludes>
+    <Authors>SkyCD contributors</Authors>
+    <Description>Lobe Icons static SVG, PNG, WebP, and avatar artwork embedded for offline use in .NET.</Description>
+    <RepositoryUrl>https://github.com/SkyCD/SkyCD.Resource.Icons.Lobe</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <LobeRoot>upstream/lobe-icons</LobeRoot>
+    <LobePackages>$(LobeRoot)/packages</LobePackages>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(LobePackages)/static-svg/icons/*.svg" LogicalName="svg/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(LobePackages)/static-png/light/*.png" LogicalName="png/light/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(LobePackages)/static-png/dark/*.png" LogicalName="png/dark/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(LobePackages)/static-webp/light/*.webp" LogicalName="webp/light/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(LobePackages)/static-webp/dark/*.webp" LogicalName="webp/dark/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(LobePackages)/static-avatar/avatars/*.webp" LogicalName="avatars/%(Filename)%(Extension)" />
+    <None Update="README.md;LICENSE;THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
+    <None Include="$(LobeRoot)/LICENSE" Pack="true" PackagePath="licenses/lobe-icons/" />
+  </ItemGroup>
+  <Target Name="RequireLobeIcons" BeforeTargets="PrepareForBuild;GenerateNuspec">
+    <Error Condition="!Exists('$(LobeRoot)/LICENSE')" Text="Lobe Icons is missing. Run git submodule update --init." />
+  </Target>
+</Project>
