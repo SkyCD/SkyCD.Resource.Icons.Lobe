@@ -31,5 +31,5 @@ git submodule update --init
 dotnet pack SkyCD.Resource.Icons.Lobe.csproj -c Release -o artifacts
 ```
 
-The package version matches the stable [upstream repository release](https://github.com/lobehub/lobe-icons/releases) (for example, `v6.21.0` becomes NuGet `6.21.0`). GitHub Actions checks every six hours and can also be run manually from **Build and publish** on `main`. It verifies the pinned assets on Linux, macOS, and Windows before updating the submodule, creating the matching tag, and publishing.
+The package version matches the stable [upstream repository release](https://github.com/lobehub/lobe-icons/releases) (for example, `v6.21.0` becomes NuGet `6.21.0`). GitHub Actions checks every Monday at 06:17 UTC and can also be run manually from **Build and publish** on `main`. It verifies the pinned assets on Linux, macOS, and Windows before updating the submodule, creating the matching tag, and publishing.
 See [third-party notices](THIRD-PARTY-NOTICES.md) for attribution.
