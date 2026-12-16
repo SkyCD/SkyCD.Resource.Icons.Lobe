@@ -23,16 +23,11 @@ is packed at `licenses/lobe-icons/LICENSE`.
 
 ## Installation
 
-### From the SkyCD NuGet feed
+### From NuGet.org
 
-```powershell
-dotnet nuget add source https://nuget.pkg.github.com/SkyCD/index.json --name skycd
+```sh
 dotnet add package SkyCD.Resource.Icons.Lobe --version 6.21.0
 ```
-
-GitHub Packages requires a token with the `read:packages` scope even for public packages, and a package
-source mapping keeps that token only on the `skycd` source. The GitHub release body names the mirrored
-Lobe Icons release and its pinned commit.
 
 ### From source
 
@@ -88,10 +83,10 @@ dotnet run --project tests/PackageVerification -c Release --no-restore \
   -p:LobeIconsPackageVersion=0.0.0-ci -- upstream/lobe-icons/packages
 ```
 
-The `Build and publish` workflow runs these steps on `ubuntu-latest`, `windows-latest`, and `macos-latest`
+The `Build and publish` workflow runs these steps on `ubuntu-latest`, `windows-latest`, and `macos-15` (ARM64)
 with `fail-fast: false`, installing the .NET SDK through `actions/setup-dotnet@v5` at the version that
 workflow pins, because there is no `global.json`. A `required-checks` job fails unless every platform passed,
-`publish` pushes the `.nupkg` to `https://nuget.pkg.github.com/SkyCD/index.json` before the tag and release.
+The publish job uses NuGet.org Trusted Publishing. Run **Build and publish** on `main` with `existing_tag` to publish an existing GitHub release to NuGet.org.
 
 There is no unit test project and no `dotnet test` step. `tests/PackageVerification` is a console app that
 references the packed `.nupkg` instead of the project, so it inspects the shipped artifact: it walks the
