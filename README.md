@@ -13,18 +13,13 @@ PNG, WebP, and avatar images, so logos appear offline without visiting a website
 
 ## Why this library?
 
-- **Nothing to install alongside it.** The project declares no package or project references, so the
-  assembly depends only on the .NET base class library; no UI framework, host, or plugin SDK appears.
-- **The artwork ships inside the assembly.** The project embeds the six icon folders under
-  `upstream/lobe-icons/packages` as manifest resources named after their collection and file name
-  (`svg/deepl-color.svg`, `png/dark/…`, `webp/light/…`, `avatars/…`) instead of leaving them on disk.
-- **One public type, two public members.** `LobeIcons.Keys` and `LobeIcons.Open(string)` are the
-  whole surface, so a caller has no configuration object or provider to construct first.
-- **The package version is the upstream version.** Only stable Lobe Icons tags that GitHub reports as
-  neither draft nor prerelease are mirrored, so a package version names the exact artwork set.
-- **Attribution is part of the build.** The `upstream/lobe-icons` submodule pins the exact revision, the
-  `RequireLobeIcons` target fails a build or pack without it, and the upstream `LICENSE` is packed at
-  `licenses/lobe-icons/LICENSE`.
+The project declares no package or project references, so the assembly depends only on the base class library: no UI
+framework, host, or plugin SDK comes with it. The artwork is embedded rather than left on disk, as manifest resources
+named after their collection and file name (`svg/deepl-color.svg`, `png/dark/…`, `webp/light/…`, `avatars/…`), so a
+program finds a logo offline through the two members shown under [Usage](#usage). Only stable Lobe Icons tags are
+mirrored, which makes a package version name an exact artwork set, and the `upstream/lobe-icons` submodule pins the
+revision that set came from: the `RequireLobeIcons` target fails a build or pack without it, and the upstream `LICENSE`
+is packed at `licenses/lobe-icons/LICENSE`.
 
 ## Installation
 
