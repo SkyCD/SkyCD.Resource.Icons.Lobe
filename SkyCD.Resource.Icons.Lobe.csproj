@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <PackageIcon>package-icon.png</PackageIcon>
     <TargetFramework>net10.0</TargetFramework>
     <VersionPrefix>6.21.0</VersionPrefix>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -14,6 +15,9 @@
     <LobeRoot>upstream/lobe-icons</LobeRoot>
     <LobePackages>$(LobeRoot)/packages</LobePackages>
   </PropertyGroup>
+  <ItemGroup>
+    <None Update="package-icon.png" Pack="true" PackagePath="/" />
+  </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="$(LobePackages)/static-svg/icons/*.svg" LogicalName="svg/%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(LobePackages)/static-png/light/*.png" LogicalName="png/light/%(Filename)%(Extension)" />

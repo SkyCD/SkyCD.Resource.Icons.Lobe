@@ -26,8 +26,10 @@ is packed at `licenses/lobe-icons/LICENSE`.
 ### From NuGet.org
 
 ```sh
-dotnet add package SkyCD.Resource.Icons.Lobe --version 6.21.0
+dotnet add package SkyCD.Resource.Icons.Lobe --version 6.21.0.1
 ```
+
+The fourth version component identifies a packaging update to the same Lobe Icons release.
 
 ### From source
 
