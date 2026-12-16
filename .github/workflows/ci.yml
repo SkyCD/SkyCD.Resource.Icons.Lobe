@@ -11,6 +11,9 @@ on:
       existing_tag:
         description: Existing release tag to publish to NuGet.org (leave blank to sync upstream)
         type: string
+      package_revision:
+        description: Optional positive packaging revision for the current upstream tag
+        type: string
 
 permissions:
   contents: read
@@ -32,21 +35,40 @@ jobs:
       commit: ${{ steps.release.outputs.commit }}
       ref: ${{ steps.release.outputs.ref }}
       tagged: ${{ steps.release.outputs.tagged }}
+      version: ${{ steps.release.outputs.version }}
     steps:
+      - uses: actions/checkout@v6
+        if: github.ref == 'refs/heads/main' && inputs.package_revision != ''
+        with:
+          persist-credentials: false
       - name: Find the latest stable repository release
         id: release
         if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ github.token }}
           EXISTING_TAG: ${{ inputs.existing_tag }}
+          PACKAGE_REVISION: ${{ inputs.package_revision }}
         run: |
           upstream=https://github.com/lobehub/lobe-icons.git
           stable='^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          if [[ -n "$PACKAGE_REVISION" && -z "$EXISTING_TAG" ]]; then
+            echo 'A packaging revision requires an existing release tag.' >&2
+            exit 1
+          fi
           if [[ -n "$EXISTING_TAG" ]]; then
             [[ "refs/tags/$EXISTING_TAG" =~ $stable ]]
             gh release view "$EXISTING_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease \
               | jq -e '(.isDraft or .isPrerelease) | not' > /dev/null
-            printf 'tag=%s\nref=refs/tags/%s\ntagged=true\n' "$EXISTING_TAG" "$EXISTING_TAG" >> "$GITHUB_OUTPUT"
+            version=${EXISTING_TAG#v}
+            ref=refs/tags/$EXISTING_TAG
+            if [[ -n "$PACKAGE_REVISION" ]]; then
+              [[ "$PACKAGE_REVISION" =~ ^[1-9][0-9]{0,8}$ ]]
+              git fetch --depth 1 origin "refs/tags/$EXISTING_TAG:refs/tags/$EXISTING_TAG"
+              git diff --exit-code "$EXISTING_TAG" HEAD -- upstream/lobe-icons
+              ref=$GITHUB_SHA
+              version+=.$PACKAGE_REVISION
+            fi
+            printf 'tag=%s\nref=%s\ntagged=true\nversion=%s\n' "$EXISTING_TAG" "$ref" "$version" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           refs=$(git ls-remote --tags --refs "$upstream" 'v*')
@@ -76,7 +98,7 @@ jobs:
             ref=refs/tags/$tag
             tagged=true
           fi
-          printf 'tag=%s\ncommit=%s\nref=%s\ntagged=%s\n' "$tag" "$commit" "$ref" "$tagged" >> "$GITHUB_OUTPUT"
+          printf 'tag=%s\ncommit=%s\nref=%s\ntagged=%s\nversion=%s\n' "$tag" "$commit" "$ref" "$tagged" "${tag#v}" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build and verify (${{ matrix.os }})
@@ -97,7 +119,7 @@ jobs:
           ref: ${{ needs.upstream.outputs.ref || github.sha }}
           persist-credentials: false
       - name: Use the registry instructions from main for a backfill
-        if: inputs.existing_tag != ''
+        if: inputs.existing_tag != '' && inputs.package_revision == ''
         run: |
           git fetch --depth 1 origin "$GITHUB_SHA"
           git show FETCH_HEAD:README.md > README.md
@@ -123,14 +145,11 @@ jobs:
       - name: Build, pack and verify
         shell: pwsh
         env:
-          UPSTREAM_TAG: ${{ needs.upstream.outputs.tag }}
+          PACKAGE_VERSION: ${{ needs.upstream.outputs.version || '0.0.0-ci' }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          $version = '0.0.0-ci'
-          if ($env:UPSTREAM_TAG) {
-            $version = $env:UPSTREAM_TAG.Substring(1)
-          }
+          $version = $env:PACKAGE_VERSION
           dotnet pack SkyCD.Resource.Icons.Lobe.csproj -c Release --no-restore "-p:Version=$version" -o artifacts
           dotnet restore tests/PackageVerification --source "$env:GITHUB_WORKSPACE/artifacts" "-p:LobeIconsPackageVersion=$version"
           dotnet run --project tests/PackageVerification -c Release --no-restore "-p:LobeIconsPackageVersion=$version" -- upstream/lobe-icons/packages
@@ -161,6 +180,7 @@ jobs:
       id-token: write
     env:
       UPSTREAM_TAG: ${{ needs.upstream.outputs.tag }}
+      PACKAGE_VERSION: ${{ needs.upstream.outputs.version }}
       UPSTREAM_COMMIT: ${{ needs.upstream.outputs.commit }}
       ALREADY_TAGGED: ${{ needs.upstream.outputs.tagged }}
       GH_TOKEN: ${{ github.token }}
@@ -194,7 +214,7 @@ jobs:
       - name: Publish to NuGet.org
         env:
           NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
-        run: dotnet nuget push "SkyCD.Resource.Icons.Lobe.${UPSTREAM_TAG#v}.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push "SkyCD.Resource.Icons.Lobe.${PACKAGE_VERSION}.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
       - name: Publish GitHub release notes
         if: env.UPSTREAM_COMMIT != ''
         run: |
