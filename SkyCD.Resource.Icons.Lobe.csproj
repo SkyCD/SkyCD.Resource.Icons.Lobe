@@ -8,6 +8,7 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);upstream/**;tests/**</DefaultItemExcludes>
     <Authors>SkyCD contributors</Authors>
     <Description>Lobe Icons static SVG, PNG, WebP, and avatar artwork embedded for offline use in .NET.</Description>
+    <PackageTags>icons;lobe;lobe-icons;svg;png;webp;avatars;branding</PackageTags>
     <RepositoryUrl>https://github.com/SkyCD/SkyCD.Resource.Icons.Lobe</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
