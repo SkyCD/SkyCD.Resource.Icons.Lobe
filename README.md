@@ -115,8 +115,6 @@ upstream license; it carries no `PackageReference` or `ProjectReference` at all.
   GPL/LGPL/AGPL, SSPL-1.0 and CC-BY-NC are rejected. See
   https://github.com/SkyCD/SkyCD/blob/main/docs/legal/dependency-policy.md.
 
-This repository is MIT licensed, as stated in `LICENSE`.
-
 ## Third-party licenses
 
 | Component | Role here | License | Upstream |
