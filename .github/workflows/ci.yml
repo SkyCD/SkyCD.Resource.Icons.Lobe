@@ -7,6 +7,10 @@ on:
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:
+    inputs:
+      existing_tag:
+        description: Existing release tag to publish to NuGet.org (leave blank to sync upstream)
+        type: string
 
 permissions:
   contents: read
@@ -34,9 +38,17 @@ jobs:
         if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ github.token }}
+          EXISTING_TAG: ${{ inputs.existing_tag }}
         run: |
           upstream=https://github.com/lobehub/lobe-icons.git
           stable='^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          if [[ -n "$EXISTING_TAG" ]]; then
+            [[ "refs/tags/$EXISTING_TAG" =~ $stable ]]
+            gh release view "$EXISTING_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease \
+              | jq -e '(.isDraft or .isPrerelease) | not' > /dev/null
+            printf 'tag=%s\nref=refs/tags/%s\ntagged=true\n' "$EXISTING_TAG" "$EXISTING_TAG" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           refs=$(git ls-remote --tags --refs "$upstream" 'v*')
           tag=$(awk '{print $2}' <<< "$refs" | grep -E "$stable" | sort -V | tail -n 1)
           tag=${tag#refs/tags/}
@@ -74,15 +86,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-15]
     steps:
+      - name: Require macOS ARM64
+        if: runner.os == 'macOS'
+        shell: bash
+        run: test "$(uname -m)" = arm64
       - uses: actions/checkout@v6
         with:
           ref: ${{ needs.upstream.outputs.ref || github.sha }}
           persist-credentials: false
+      - name: Use the registry instructions from main for a backfill
+        if: inputs.existing_tag != ''
+        run: |
+          git fetch --depth 1 origin "$GITHUB_SHA"
+          git show FETCH_HEAD:README.md > README.md
       - run: git submodule update --init --depth 1
       - name: Check out the selected upstream assets
-        if: needs.upstream.outputs.tag != ''
+        if: needs.upstream.outputs.commit != ''
         shell: bash
         env:
           UPSTREAM_COMMIT: ${{ needs.upstream.outputs.commit }}
@@ -137,7 +158,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      packages: write
+      id-token: write
     env:
       UPSTREAM_TAG: ${{ needs.upstream.outputs.tag }}
       UPSTREAM_COMMIT: ${{ needs.upstream.outputs.commit }}
@@ -166,9 +187,16 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: nuget-package
-      - name: Publish to GitHub Packages
-        run: dotnet nuget push "SkyCD.Resource.Icons.Lobe.${UPSTREAM_TAG#v}.nupkg" --api-key "$GH_TOKEN" --source https://nuget.pkg.github.com/SkyCD/index.json --skip-duplicate
+      - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
+        id: nuget
+        with:
+          user: MekDrop
+      - name: Publish to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "SkyCD.Resource.Icons.Lobe.${UPSTREAM_TAG#v}.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
       - name: Publish GitHub release notes
+        if: env.UPSTREAM_COMMIT != ''
         run: |
           gh release create "$UPSTREAM_TAG" --verify-tag --title "Lobe Icons $UPSTREAM_TAG" \
             --notes "Mirrors [Lobe Icons $UPSTREAM_TAG](https://github.com/lobehub/lobe-icons/releases/tag/$UPSTREAM_TAG) at commit $UPSTREAM_COMMIT."
