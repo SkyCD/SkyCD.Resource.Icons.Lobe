@@ -29,7 +29,7 @@ is packed at `licenses/lobe-icons/LICENSE`.
 dotnet add package SkyCD.Resource.Icons.Lobe --version 6.21.0.2
 ```
 
-The fourth version component identifies a packaging update to the same Lobe Icons release.
+The fourth version component identifies a packaging update to the same Lobe Icons release. Every published version, including packaging revisions, has a `v<version>` git tag and a GitHub release on the commit that produced it.
 
 ### From source
 
@@ -105,7 +105,9 @@ upstream license; it carries no `PackageReference` or `ProjectReference` at all.
   the OS, and the key you asked for; for an icon missing in the app, use https://github.com/SkyCD/SkyCD.
 - Ask for newer artwork by opening an issue. The workflow checks upstream every Monday at 06:17 UTC
   and can also be run manually from **Build and publish** on `main`. It updates the submodule, sets
-  `VersionPrefix`, tags the revision, and publishes only after all three platforms pass.
+  `VersionPrefix`, tags the revision, and publishes only after all three platforms pass. A manual run with
+  `existing_tag` and `package_revision` publishes a fourth-component packaging revision and tags and releases that
+  version on the commit that built it.
 - Fix something: open an issue first if none covers it, then branch from `main` as `<issue>-<short-slug>`.
 - Commit messages begin with `[<issue-number>]`, for example `[5] Check for upstream Lobe Icons releases weekly`.
 - Pull requests target `main`, start with `Fixes #<issue-number>: <issue title>`, and list the

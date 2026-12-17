@@ -224,3 +224,20 @@ jobs:
         run: |
           gh release create "$UPSTREAM_TAG" --verify-tag --title "Lobe Icons $UPSTREAM_TAG" \
             --notes "Mirrors [Lobe Icons $UPSTREAM_TAG](https://github.com/lobehub/lobe-icons/releases/tag/$UPSTREAM_TAG) at commit $UPSTREAM_COMMIT."
+      - name: Tag and publish the packaging revision release
+        if: inputs.package_revision != ''
+        env:
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          tag="v${PACKAGE_VERSION}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists"
+            exit 0
+          fi
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" >/dev/null 2>&1; then
+            gh release create "$tag" --verify-tag --title "Lobe Icons $UPSTREAM_TAG packaging revision ${PACKAGE_VERSION##*.}" \
+              --notes "Packaging revision $PACKAGE_VERSION of [Lobe Icons $UPSTREAM_TAG](https://github.com/lobehub/lobe-icons/releases/tag/$UPSTREAM_TAG), built from commit $TARGET_SHA."
+          else
+            gh release create "$tag" --target "$TARGET_SHA" --title "Lobe Icons $UPSTREAM_TAG packaging revision ${PACKAGE_VERSION##*.}" \
+              --notes "Packaging revision $PACKAGE_VERSION of [Lobe Icons $UPSTREAM_TAG](https://github.com/lobehub/lobe-icons/releases/tag/$UPSTREAM_TAG), built from commit $TARGET_SHA."
+          fi
