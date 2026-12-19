@@ -113,9 +113,6 @@ upstream license; it carries no `PackageReference` or `ProjectReference` at all.
 - Pull requests target `main`, start with `Fixes #<issue-number>: <issue title>`, and list the
   commands from [Testing & Quality](#testing--quality) that you ran. Before committing, run
   `dotnet format SkyCD.Resource.Icons.Lobe.csproj --verify-no-changes`.
-- Any new NuGet dependency must pass the SkyCD license gate; permissive licenses pass and
-  GPL/LGPL/AGPL, SSPL-1.0 and CC-BY-NC are rejected. See
-  https://github.com/SkyCD/SkyCD/blob/main/docs/legal/dependency-policy.md.
 
 ## Third-party licenses
 
