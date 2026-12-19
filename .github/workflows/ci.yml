@@ -144,7 +144,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet restore SkyCD.Resource.Icons.Lobe.csproj
+      - run: dotnet restore SkyCD.Resource.Icons.Lobe.csproj --use-lock-file
       - run: dotnet format SkyCD.Resource.Icons.Lobe.csproj --verify-no-changes --no-restore
       - name: Build, pack and verify
         shell: pwsh
@@ -155,8 +155,19 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $version = $env:PACKAGE_VERSION
           dotnet pack SkyCD.Resource.Icons.Lobe.csproj -c Release --no-restore "-p:Version=$version" -o artifacts
-          dotnet restore tests/PackageVerification --source "$env:GITHUB_WORKSPACE/artifacts" "-p:LobeIconsPackageVersion=$version"
+          dotnet restore tests/PackageVerification --use-lock-file --source "$env:GITHUB_WORKSPACE/artifacts" "-p:LobeIconsPackageVersion=$version"
           dotnet run --project tests/PackageVerification -c Release --no-restore "-p:LobeIconsPackageVersion=$version" -- upstream/lobe-icons/packages
+      - name: Scan dependency licenses
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: v0.76.2
+          scan-type: fs
+          scan-ref: .
+          scanners: license
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          trivy-config: trivy.yaml
+          skip-dirs: .host,upstream
       - uses: actions/upload-artifact@v6
         if: runner.os == 'Linux'
         with:
