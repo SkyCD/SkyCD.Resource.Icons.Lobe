@@ -158,6 +158,7 @@ jobs:
           dotnet restore tests/PackageVerification --use-lock-file --source "$env:GITHUB_WORKSPACE/artifacts" "-p:LobeIconsPackageVersion=$version"
           dotnet run --project tests/PackageVerification -c Release --no-restore "-p:LobeIconsPackageVersion=$version" -- upstream/lobe-icons/packages
       - name: Scan dependency licenses
+        if: runner.os == 'Linux'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: v0.76.2
