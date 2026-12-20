@@ -26,7 +26,7 @@ is packed at licenses/lobe-icons/LICENSE.
 ### From NuGet.org
 
 ```sh
-dotnet add package SkyCD.Resource.Icons.Lobe --version 6.21.0.2
+dotnet add package SkyCD.Resource.Icons.Lobe --version 6.21.0.3
 ```
 
 The fourth version component identifies a packaging update to the same Lobe Icons release. Every published version, including packaging revisions, has a v\<version\> git tag and a GitHub release on the commit that produced it.

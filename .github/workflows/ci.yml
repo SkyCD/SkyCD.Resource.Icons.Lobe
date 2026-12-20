@@ -2,10 +2,6 @@ name: Build and publish
 
 on:
   pull_request:
-    paths-ignore:
-      - '**/*.md'
-      - 'LICENSE'
-      - 'docs/**'
   push:
     branches: [main]
   schedule:
